@@ -1,7 +1,7 @@
 use std::io;
 
 use clap::builder::Styles;
-use clap::builder::styling::AnsiColor::{BrightBlue, White, Yellow};
+use clap::builder::styling::AnsiColor::{BrightBlue, Cyan, White};
 use clap::{Parser, ValueEnum};
 use clap_complete::Generator;
 use clap_complete::shells::{Bash, Elvish, Fish, PowerShell, Zsh};
@@ -12,10 +12,10 @@ use semver::Version;
 
 /// Styling for [`clap`]'s CLI interface.
 const STYLES: Styles = Styles::styled()
-    .usage(Yellow.on_default().bold())
-    .literal(BrightBlue.on_default().bold())
-    .placeholder(White.on_default().bold())
-    .header(Yellow.on_default().bold());
+    .usage(White.on_default().bold())
+    .literal(Cyan.on_default().bold())
+    .placeholder(BrightBlue.on_default().bold())
+    .header(White.on_default().bold());
 
 #[derive(Parser, Debug)]
 #[command(version, author, about, styles(STYLES))]
