@@ -8,6 +8,7 @@ use clap_complete::shells::{Bash, Elvish, Fish, PowerShell, Zsh};
 use clap_complete_nushell::Nushell;
 use invar_component::Category;
 use invar_pack::instance::Loader;
+use invar_pack::instance::version::MinecraftVersion;
 use semver::Version;
 
 /// Styling for [`clap`]'s CLI interface.
@@ -68,7 +69,7 @@ pub enum PackAction {
         name: Option<String>,
         /// What game version to build upon.
         #[arg(long)]
-        minecraft_version: Option<Version>,
+        minecraft_version: Option<MinecraftVersion>,
         /// Which modloader to build upon.
         #[arg(short, long)]
         loader: Option<Loader>,

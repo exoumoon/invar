@@ -261,7 +261,7 @@ fn run(options: Options) -> Result<(), Report> {
 #[expect(clippy::equatable_if_let, reason = "looks ugly")]
 fn setup_pack(
     name: Option<String>,
-    minecraft_version: Option<Version>,
+    minecraft_version: Option<MinecraftVersion>,
     loader: Option<Loader>,
     loader_version: Option<Version>,
     overwrite: bool,
@@ -300,7 +300,7 @@ fn setup_pack(
             .unwrap()
     });
     let loader_version: LoaderVersion = match loader {
-        Loader::Minecraft => LoaderVersion::Semantic(minecraft_version.clone()),
+        Loader::Minecraft => LoaderVersion::from(minecraft_version.clone()),
         _ => loader_version.map_or_else(
             || {
                 inquire::CustomType::new("Modloader version:")
@@ -327,7 +327,7 @@ fn setup_pack(
         name,
         version: DEFAULT_PACK_VERSION,
         instance: Instance {
-            minecraft_version: MinecraftVersion::Semantic(minecraft_version),
+            minecraft_version,
             loader,
             loader_version,
             allowed_foreign_loaders, // None by default.

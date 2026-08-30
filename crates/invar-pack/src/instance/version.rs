@@ -15,6 +15,16 @@ pub enum LoaderVersion {
     Weird(String),
 }
 
+impl From<MinecraftVersion> for LoaderVersion {
+    fn from(value: MinecraftVersion) -> Self {
+        match value {
+            MinecraftVersion::Semantic(version) => Self::Semantic(version),
+            MinecraftVersion::Snapshot(snapshot) => Self::Weird(snapshot.to_string()),
+            MinecraftVersion::Unknown(version) => Self::Weird(version),
+        }
+    }
+}
+
 impl fmt::Display for LoaderVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let string_repr = match self {
@@ -97,6 +107,14 @@ where
                 }
             }
         }
+    }
+}
+
+impl FromStr for MinecraftVersion {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(Self::from(s))
     }
 }
 
