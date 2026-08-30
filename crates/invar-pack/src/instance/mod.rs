@@ -102,6 +102,7 @@ impl Instance {
     strum::Display,
 )]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Loader {
     /// Vanilla minecraft with no external modloader.
     ///
@@ -150,6 +151,5 @@ impl Loader {
             Self::Quilt => "quilt-loader".into(),
             _ => self.to_string(),
         }
-        .to_lowercase()
     }
 }
