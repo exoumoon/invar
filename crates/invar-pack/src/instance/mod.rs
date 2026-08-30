@@ -150,5 +150,6 @@ impl Loader {
             Self::Quilt => "quilt-loader".into(),
             _ => self.to_string(),
         }
+        .to_lowercase()
     }
 }
