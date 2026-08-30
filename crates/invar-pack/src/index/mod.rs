@@ -8,7 +8,6 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::instance::Loader;
 use crate::Pack;
 
 /// Interface for with the `overrides` folder inside of an **`.mrpack`**.
@@ -21,7 +20,7 @@ pub struct Index<
     'pack,  // This lifetime represents borrows from a `Pack`.
     'files, // This lifetime represents borrows from a `&[File]`.
 > {
-    pub dependencies: HashMap<Loader, String>,
+    pub dependencies: HashMap<String, String>,
     pub files: &'files [File],
     pub format_version: u8,
     pub game: &'static str,

@@ -73,10 +73,16 @@ impl Instance {
     }
 
     #[must_use]
-    pub fn index_dependencies(&self) -> HashMap<Loader, String> {
+    pub fn index_dependencies(&self) -> HashMap<String, String> {
         HashMap::from_iter([
-            (self.loader, self.loader_version.to_string()),
-            (Loader::Minecraft, self.minecraft_version.to_string()),
+            (
+                self.loader.index_dependency_id(),
+                self.loader_version.to_string(),
+            ),
+            (
+                Loader::Minecraft.to_string(),
+                self.minecraft_version.to_string(),
+            ),
         ])
     }
 }
@@ -134,4 +140,15 @@ pub enum Loader {
     /// that the component is compatible with the instance.
     #[serde(other)]
     Other,
+}
+
+impl Loader {
+    #[must_use]
+    pub fn index_dependency_id(&self) -> String {
+        match self {
+            Self::Fabric => "fabric-loader".into(),
+            Self::Quilt => "quilt-loader".into(),
+            _ => self.to_string(),
+        }
+    }
 }
