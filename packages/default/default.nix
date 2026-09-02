@@ -3,7 +3,7 @@
 let
     toolchain = inputs.fenix.packages.${pkgs.system}.fromToolchainFile {
         file = ../../rust-toolchain.toml;
-        sha256 = "sha256-1JnTD7VQWtPnJ21sckiOs/b8TNAr6J/qnamUIjQy0zU=";
+        sha256 = "sha256-TJaUf2/bMgDYGj+uuZogRjwcylOmu906AOVlxP70Vbk=";
     };
 
     naersk' = pkgs.callPackage inputs.naersk {
