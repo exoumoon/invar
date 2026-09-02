@@ -258,7 +258,6 @@ fn run(options: Options) -> Result<(), Report> {
     }
 }
 
-#[expect(clippy::equatable_if_let, reason = "looks ugly")]
 fn setup_pack(
     name: Option<String>,
     minecraft_version: Option<MinecraftVersion>,
@@ -268,8 +267,8 @@ fn setup_pack(
 ) -> Result<(), Report> {
     if !overwrite
         && let message = "A pack already exists in this directory, are you sure you wish to overwrite it with a new one?"
-        && let Ok(true) = fs::exists(Pack::FILE_PATH)
-        && let false = inquire::Confirm::new(message)
+        && fs::exists(Pack::FILE_PATH).is_ok_and(|exists| exists)
+        && !inquire::Confirm::new(message)
             .with_placeholder("yes/no")
             .prompt()
             .unwrap_or(false)
