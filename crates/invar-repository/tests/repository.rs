@@ -19,8 +19,8 @@ pub struct Inputs {
 
 #[fixture]
 fn inputs() -> Inputs {
-    // HACK: This dirty closure magic lets us use a single `.unwrap()` down below
-    // and `?` everywhere else. Very wacky, but worth it to me.
+    // HACK: This dirty closure magic lets us use a single `.unwrap()` down
+    // below and `?` everywhere else. Very wacky, but worth it to me.
     (|| -> Result<Inputs, Box<dyn std::error::Error>> {
         color_eyre::install()?;
 

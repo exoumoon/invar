@@ -96,9 +96,11 @@ where
             Ok(version) => Self::Semantic(version),
             Err(_) => {
                 if let Ok(version) = semver::Version::from_str(&format!("{str}.0")) {
-                    // HACK: This branch is supposed to let us parse versions like `1.17` into the
-                    // [`Self::Semantic`] variant instead of [`Self::Unknown`], however this won't
-                    // help in cases like `1.10-pre2`. Too bad.
+                    // HACK: This branch is supposed to let us parse versions
+                    // like `1.17` into the
+                    // [`Self::Semantic`] variant instead of [`Self::Unknown`],
+                    // however this won't help in cases like
+                    // `1.10-pre2`. Too bad.
                     Self::Semantic(version)
                 } else if let Ok(snapshot) = Snapshot::from_str(str) {
                     Self::Snapshot(snapshot)

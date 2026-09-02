@@ -106,7 +106,8 @@ impl Server for DockerCompose {
             return Err(error.into());
         }
 
-        // HACK: The must be a valid `.mrpack` for the docker volume to point to.
+        // HACK: There must be a valid `.mrpack` file for the docker volume to
+        // point to.
         local_repo
             .pack
             .export(local_repo.components()?, &local_repo.modpack_file_path()?)?;
