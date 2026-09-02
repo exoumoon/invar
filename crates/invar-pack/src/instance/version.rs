@@ -113,7 +113,7 @@ where
 }
 
 impl FromStr for MinecraftVersion {
-    type Err = std::convert::Infallible;
+    type Err = !;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Ok(Self::from(s))
