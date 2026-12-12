@@ -187,7 +187,7 @@ fn run(options: Options) -> Result<(), Report> {
                         };
 
                         let source = Source::Local(LocalComponent::from(LocalComponentEntry {
-                            source_path: path.clone(),
+                            source_path: path,
                             runtime_path: None,
                             category,
                             environment: Env::client_and_server(),
