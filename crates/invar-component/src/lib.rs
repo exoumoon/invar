@@ -19,7 +19,7 @@ use clap::ValueEnum;
 use nutype::nutype;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
-use strum::Display;
+use strum::{Display, EnumIter};
 use url::Url;
 
 mod runtime;
@@ -108,7 +108,7 @@ impl fmt::Display for Source {
 ///
 /// **Remote** here can be understood as **"downloadable from some kind of
 /// remote API or server"**. This entity that represents components that you add
-/// from [modrinth.com] or [curseforge.com], or perhaps other remote APIs.
+/// from [modrinth.com], [curseforge.com], or directly from a download URL.
 ///
 /// [modrinth.com]: https://modrinth.com
 /// [curseforge.com]: https://www.curseforge.com/minecraft
@@ -118,7 +118,9 @@ pub struct RemoteComponent {
     pub download_url: Url,
     pub file_name: PathBuf,
     pub file_size: usize,
-    pub version_id: String,
+    /// The version identifier provided by the remote repository, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_id: Option<String>,
     pub hashes: Hashes,
 }
 
@@ -199,6 +201,7 @@ impl LocalComponentEntry {
     Ord,
     Hash,
     Display,
+    EnumIter,
     ValueEnum,
     Debug,
 )]
@@ -215,7 +218,7 @@ pub enum Category {
 }
 
 /// Possible relations between a [`Component`] and its loading environment.
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, Display, Debug)]
 #[serde(rename_all = "camelCase")]
 #[must_use]
 pub enum Requirement {
@@ -265,7 +268,7 @@ impl fmt::Display for Env {
     }
 }
 
-/// **SHA1** and **SHA256** hashes of a [`RemoteComponent`], combined.
+/// **SHA1** and **SHA512** hashes of a [`RemoteComponent`], combined.
 #[serde_as]
 #[must_use]
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Hash, Debug)]
@@ -274,13 +277,22 @@ pub struct Hashes {
     pub sha512: Sha512,
 }
 
+impl Hashes {
+    pub const fn new(sha1: [u8; 20], sha512: [u8; 64]) -> Self {
+        Self {
+            sha1: Sha1(sha1),
+            sha512: Sha512(sha512),
+        }
+    }
+}
+
 /// A thin wrapper around a [`serde`]-compatible **SHA1** hash.
 #[serde_as]
 #[must_use]
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Sha1(#[serde_as(as = "serde_with::hex::Hex")] [u8; 20]);
 
-/// A thin wrapper around a [`serde`]-compatible **SHA256** hash.
+/// A thin wrapper around a [`serde`]-compatible **SHA512** hash.
 #[serde_as]
 #[must_use]
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Hash, Debug)]
@@ -307,7 +319,7 @@ mod tests {
                 download_url: Url::parse(download_url)?,
                 file_name: "create-1.20.1-0.5.1.j.jar".into(),
                 file_size: 15_583_566,
-                version_id: "6R069CcK".into(),
+                version_id: Some("6R069CcK".into()),
                 hashes: Hashes {
                     sha1: Sha1([0; 20]),
                     sha512: Sha512([0; 64]),
@@ -331,6 +343,29 @@ mod tests {
             let yaml = serde_yml::to_string(&component)?;
             eprintln!("{yaml}");
             eyre::bail!("Panicked to inspect stderr. This test is ignored");
+        }
+
+        #[test]
+        fn remote_version_id_is_optional() -> eyre::Result<()> {
+            let mut remote_component = RemoteComponent {
+                download_url: Url::parse("https://example.com/mod.jar")?,
+                file_name: "mod.jar".into(),
+                file_size: 42,
+                version_id: Some("abc123".into()),
+                hashes: Hashes::new([0; 20], [0; 64]),
+            };
+
+            let yaml = serde_yml::to_string(&remote_component)?;
+            assert!(yaml.contains("version_id: abc123"));
+            let restored: RemoteComponent = serde_yml::from_str(&yaml)?;
+            assert_eq!(restored.version_id.as_deref(), Some("abc123"));
+
+            remote_component.version_id = None;
+            let yaml = serde_yml::to_string(&remote_component)?;
+            assert!(!yaml.contains("version_id"));
+            let restored: RemoteComponent = serde_yml::from_str(&yaml)?;
+            assert!(restored.version_id.is_none());
+            Ok(())
         }
     }
 

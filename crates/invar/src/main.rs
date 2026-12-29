@@ -1,6 +1,7 @@
 #![feature(normalize_lexically)]
 
 mod cli;
+mod remote_url;
 
 use std::cell::LazyCell;
 use std::collections::HashSet;
@@ -165,6 +166,7 @@ fn run(options: Options) -> Result<(), Report> {
             ComponentAction::Add {
                 ids,
                 local,
+                url,
                 forced_category,
             } => {
                 let mut local_repository = LocalRepository::open_at_git_root()?;
@@ -202,6 +204,8 @@ fn run(options: Options) -> Result<(), Report> {
                         };
 
                         local_repository.save_component(&component)?;
+                    } else if url {
+                        remote_url::add_component(&mut local_repository, &id, forced_category)?;
                     } else {
                         add_component_from_modrinth(
                             &mut local_repository,
@@ -454,7 +458,7 @@ where
         download_url: first_file.url,
         file_name: PathBuf::from(first_file.name),
         file_size: first_file.size,
-        version_id: selected_version.id,
+        version_id: Some(selected_version.id),
         hashes: first_file.hashes,
     };
 

@@ -57,6 +57,7 @@ indoc = "2.0.5"
 inquire = "0.7.5"
 itertools = "0.14.0"
 nutype = { version = "0.6.2", features = ["serde"] }
+percent-encoding = "2.3.1"
 reqwest = { version = "0.12.12", features = ["blocking", "json"] }
 rstest = "0.24.0"
 semver = { version = "1.0.23", features = ["serde"] }
@@ -64,6 +65,8 @@ serde = { version = "1.0.210", features = ["derive"] }
 serde_json = "1.0.140"
 serde_with = { version = "3.12.0", features = ["hex"] }
 serde_yml = "0.0.12"
+sha1 = "0.10.6"
+sha2 = "0.10.9"
 spinach = "3.1.0"
 strum = { version = "0.27.1", features = ["derive"] }
 tempdir = "0.3.7"

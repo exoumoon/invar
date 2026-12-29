@@ -14,15 +14,7 @@ impl Default for ModrinthRepository {
 }
 
 impl ModrinthRepository {
-    pub const USER_AGENT: &str = concat!(
-        env!("CARGO_PKG_REPOSITORY"),
-        '/',
-        env!("CARGO_PKG_VERSION"),
-        ' ',
-        '(',
-        env!("CARGO_PKG_AUTHORS"),
-        ')',
-    );
+    pub const USER_AGENT: &str = crate::USER_AGENT;
 
     #[expect(clippy::missing_panics_doc)]
     pub fn new() -> Self {

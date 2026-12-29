@@ -112,11 +112,15 @@ pub enum ComponentAction {
     /// Add a new component to the pack.
     #[command(arg_required_else_help = true)]
     Add {
-        /// The IDs of components to be added.
+        /// Component IDs, local paths or direct download URLs.
         ids: Vec<String>,
-        /// Whether to tread `ids` as paths to local files.
+        /// Treat `ids` as paths to local files.
         #[arg(short, long)]
         local: bool,
+        /// Treat `ids` as direct download URLs rather than Modrinth project
+        /// IDs.
+        #[arg(long, conflicts_with = "local")]
+        url: bool,
         /// Force all listed components to be added to this category.
         #[arg(short('c'), long("category"))]
         forced_category: Option<Category>,
