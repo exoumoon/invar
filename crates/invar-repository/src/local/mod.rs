@@ -32,15 +32,19 @@ impl LocalRepository {
     pub fn init(root_directory: impl AsRef<Path>, pack: Pack) -> Result<Self, Error> {
         let root_directory = root_directory.as_ref().canonicalize()?;
         let git_repository = git2::Repository::init(&root_directory)?;
-        std::env::set_current_dir(&root_directory)?;
 
         let local_repository = Self {
             root_directory,
             pack,
             git_repository,
         };
-        local_repository.pack.write()?;
+
+        local_repository
+            .pack
+            .write_to(&local_repository.root_directory)?;
+
         local_repository.setup()?;
+
         Ok(local_repository)
     }
 
@@ -54,8 +58,17 @@ impl LocalRepository {
     pub fn open(root_directory: impl AsRef<Path>) -> Result<Self, self::Error> {
         let root_directory = root_directory.as_ref().canonicalize()?;
         let git_repository = git2::Repository::open(&root_directory)?;
-        std::env::set_current_dir(&root_directory)?;
-        let pack = Pack::read()?;
+        Self::from_git_repository(git_repository)
+    }
+
+    fn from_git_repository(git_repository: git2::Repository) -> Result<Self, Error> {
+        let root_directory = git_repository
+            .workdir()
+            .ok_or(Error::NoWorkingDirectory)?
+            .canonicalize()?;
+
+        let pack = Pack::read_from(&root_directory)?;
+
         Ok(Self {
             root_directory,
             pack,
@@ -63,28 +76,16 @@ impl LocalRepository {
         })
     }
 
-    /// "Open" a local repository in the root of the current `git` repo.
+    /// Discover a Git repository starting at the supplied path and open its
+    /// pack at the working tree root.
     ///
     /// # Errors
     ///
-    /// This function will return an error if the current directory is not a
-    /// part of a `git` repo, or in any cases described in [`Self::open`].
-    #[expect(clippy::missing_panics_doc, reason = "expect")]
-    pub fn open_at_git_root() -> Result<Self, self::Error> {
-        let cwd = std::env::current_dir()?;
-        let git_repository = git2::Repository::discover(cwd)?;
-        let git_root = git_repository
-            .path()
-            .parent()
-            .expect("The .git dir must have a parent");
-
-        let base_repository = Self::open(git_root)?;
-        let local_repository = Self {
-            git_repository,
-            ..base_repository
-        };
-
-        Ok(local_repository)
+    /// This function will return an error if no Git repository can be found,
+    /// if it has no working tree, or if its pack cannot be read.
+    pub fn discover(starting_directory: impl AsRef<Path>) -> Result<Self, Error> {
+        let git_repository = git2::Repository::discover(starting_directory)?;
+        Self::from_git_repository(git_repository)
     }
 
     /// Returns the list of components of this [`LocalStorage`].
@@ -162,7 +163,7 @@ impl LocalRepository {
         match component.source {
             Source::Local(ref source) => {
                 self.pack.local_components.push(source.entry.clone());
-                self.pack.write()?;
+                self.pack.write_to(&self.root_directory)?;
             }
             Source::Remote(_) => {
                 let target_path = self.component_path(component);
@@ -192,7 +193,7 @@ impl LocalRepository {
                 self.pack
                     .local_components
                     .retain(|local_entry| local_entry.id() != id.as_ref().into());
-                self.pack.write()?;
+                self.pack.write_to(&self.root_directory)?;
             }
 
             result = Ok(());
@@ -258,6 +259,7 @@ impl LocalRepository {
         Ok(())
     }
 
+    /// The absolute path for a new modpack export.
     pub fn modpack_file_path(&self) -> Result<PathBuf, git2::Error> {
         let current_local_time = chrono::Local::now().format("%Y%m%d-%H%M");
         let commit_hash = self.git_repository.head()?.peel_to_commit()?.id();
@@ -269,13 +271,19 @@ impl LocalRepository {
             commit_hash = &commit_hash.to_string()[..7],
         );
 
-        Ok(PathBuf::from(modpack_file_name))
+        Ok(self.root_directory.join(modpack_file_name))
     }
 
-    /// The stable path used by server deployments to reference the latest
-    /// export.
+    /// The absolute filesystem path of the latest export.
     #[must_use]
     pub fn latest_modpack_path(&self) -> PathBuf {
+        self.root_directory
+            .join(self.latest_modpack_relative_path())
+    }
+
+    /// The stable, repository-relative path used in deployment manifests.
+    #[must_use]
+    pub fn latest_modpack_relative_path(&self) -> PathBuf {
         PathBuf::from(Self::EXPORT_DIRECTORY).join(format!("{}-latest.mrpack", self.pack.name))
     }
 
@@ -283,7 +291,8 @@ impl LocalRepository {
     pub fn export_pack(&self) -> Result<PathBuf, ExportError> {
         let components = self.components()?;
         let modpack_file_path = self.modpack_file_path().map_err(Error::from)?;
-        self.pack.export(components, &modpack_file_path)?;
+        self.pack
+            .export(components, &self.root_directory, &modpack_file_path)?;
 
         let latest_path = self.latest_modpack_path();
         #[cfg(unix)]
@@ -324,6 +333,8 @@ pub enum Error {
     Persistence(#[from] persist::PersistError),
     #[error("No matching components found")]
     ComponentNotFound,
+    #[error("The Git repository has no working directory")]
+    NoWorkingDirectory,
     #[error("Failed to interact with the underlying Git repository")]
     Git(#[from] git2::Error),
 }

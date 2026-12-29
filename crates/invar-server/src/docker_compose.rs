@@ -97,10 +97,8 @@ pub enum SetupError {
 impl Server for DockerCompose {
     type SetupError = self::SetupError;
 
-    fn setup() -> Result<Self, Self::SetupError> {
-        let local_repo = LocalRepository::open_at_git_root()?;
-
-        if let Err(error) = fs::create_dir_all(DATA_VOLUME_PATH)
+    fn setup(local_repo: &LocalRepository) -> Result<Self, Self::SetupError> {
+        if let Err(error) = fs::create_dir_all(local_repo.root_directory.join(DATA_VOLUME_PATH))
             && error.kind() != io::ErrorKind::AlreadyExists
         {
             return Err(error.into());
@@ -123,7 +121,7 @@ impl Server for DockerCompose {
             Volumes::Advanced(AdvancedVolumes {
                 source: Some(
                     local_repo
-                        .latest_modpack_path()
+                        .latest_modpack_relative_path()
                         .to_string_lossy()
                         .into_owned(),
                 ),
@@ -189,15 +187,15 @@ impl Server for DockerCompose {
             name: None,
         };
 
-        let manifest_path = Self::FILE_PATH;
-        if std::fs::exists(manifest_path)? {
+        let manifest_path = Self::path_in(&local_repo.root_directory);
+        if std::fs::exists(&manifest_path)? {
             tracing::warn!("Server is already set up. Delete {manifest_path:?} for re-setup",);
             return Err(SetupError::AlreadySetUp);
         }
 
         let docker_compose = Self(manifest);
         docker_compose
-            .write()
+            .write_to(&local_repo.root_directory)
             .map_err(invar_repository::Error::Persistence)?;
 
         Ok(docker_compose)

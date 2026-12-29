@@ -39,8 +39,7 @@ fn inputs() -> Inputs {
         };
 
         let dir = TempDir::new(TEMPDIR_PREFIX)?;
-        std::env::set_current_dir(dir.path())?;
-        pack.write()?;
+        pack.write_to(dir.path())?;
 
         Ok(Inputs { dir, pack })
     })()
@@ -49,6 +48,6 @@ fn inputs() -> Inputs {
 
 #[rstest]
 fn persistence(inputs: Inputs) -> Result<(), Report> {
-    assert_eq!(Pack::read()?, inputs.pack);
+    assert_eq!(Pack::read_from(inputs.dir.path())?, inputs.pack);
     Ok(())
 }

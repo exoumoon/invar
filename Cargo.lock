@@ -1293,6 +1293,7 @@ dependencies = [
  "thiserror",
  "url",
  "walkdir",
+ "zip",
 ]
 
 [[package]]
@@ -1307,6 +1308,7 @@ dependencies = [
  "invar-repository",
  "serde",
  "strum",
+ "tempdir",
  "thiserror",
  "tracing",
 ]

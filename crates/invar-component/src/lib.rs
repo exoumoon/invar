@@ -152,6 +152,8 @@ impl From<LocalComponentEntry> for LocalComponent {
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Debug)]
 #[must_use]
 pub struct LocalComponentEntry {
+    /// The source file's path, relative to the pack repository unless an
+    /// absolute path is explicitly supplied.
     #[serde(alias = "path")]
     pub source_path: PathBuf,
     pub runtime_path: Option<PathBuf>,

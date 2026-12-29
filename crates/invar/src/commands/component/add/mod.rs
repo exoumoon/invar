@@ -12,7 +12,7 @@ pub(super) fn run(
     url: bool,
     forced_category: Option<Category>,
 ) -> Result<(), Report> {
-    let mut local_repository = LocalRepository::open_at_git_root()?;
+    let mut local_repository = LocalRepository::discover(".")?;
 
     if local {
         for id in ids {

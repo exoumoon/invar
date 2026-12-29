@@ -13,6 +13,8 @@ pub(super) fn add_component(
     id: String,
     forced_category: Option<Category>,
 ) -> Result<(), Report> {
+    // Keep relative source paths relative to the repository, not the process
+    // working directory or the directory from which the CLI was invoked.
     let path = PathBuf::from(&id).normalize_lexically()?;
     let category = match forced_category {
         Some(forced_category) => forced_category,

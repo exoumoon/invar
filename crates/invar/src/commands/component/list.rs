@@ -16,7 +16,7 @@ pub(super) fn run(
     local_source: bool,
     remote_source: bool,
 ) -> Result<(), Report> {
-    let local_repository = LocalRepository::open_at_git_root()?;
+    let local_repository = LocalRepository::discover(".")?;
     let components = local_repository
         .components()?
         .into_iter()

@@ -19,17 +19,17 @@ const VERSION_WARNING: &str = "Version verification is not implemented. Entering
 pub(super) fn run(action: PackAction) -> Result<(), Report> {
     match action {
         PackAction::Show => {
-            let local_repository = LocalRepository::open_at_git_root()?;
+            let local_repository = LocalRepository::discover(".")?;
             println!("{}", serde_yml::to_string(&local_repository.pack)?);
             Ok(())
         }
         PackAction::Export => {
-            let local_repository = LocalRepository::open_at_git_root()?;
+            let local_repository = LocalRepository::discover(".")?;
             local_repository.export_pack()?;
             Ok(())
         }
         PackAction::SetupDirectories => {
-            let local_repository = LocalRepository::open_at_git_root()?;
+            let local_repository = LocalRepository::discover(".")?;
             local_repository.setup_directories()?;
             Ok(())
         }
@@ -50,9 +50,10 @@ fn setup_pack(
     loader_version: Option<Version>,
     overwrite: bool,
 ) -> Result<(), Report> {
+    let root_directory = std::env::current_dir()?;
     if !overwrite
         && let message = "A pack already exists in this directory, are you sure you wish to overwrite it with a new one?"
-        && fs::exists(Pack::FILE_PATH).is_ok_and(|exists| exists)
+        && fs::exists(Pack::path_in(&root_directory)).is_ok_and(|exists| exists)
         && !inquire::Confirm::new(message)
             .with_placeholder("yes/no")
             .prompt()
@@ -105,7 +106,7 @@ fn setup_pack(
         local_components: vec![],
     };
 
-    LocalRepository::init(".", pack)?;
+    LocalRepository::init(root_directory, pack)?;
 
     Ok(())
 }

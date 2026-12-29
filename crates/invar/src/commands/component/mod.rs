@@ -22,7 +22,7 @@ pub(super) fn run(action: ComponentAction) -> Result<(), Report> {
             forced_category,
         } => add::run(ids, local, url, forced_category),
         ComponentAction::Remove { ids } => {
-            let mut local_repository = LocalRepository::open_at_git_root()?;
+            let mut local_repository = LocalRepository::discover(".")?;
             for id in ids {
                 local_repository
                     .remove_components(&id)

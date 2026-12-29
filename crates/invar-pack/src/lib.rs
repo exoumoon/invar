@@ -2,7 +2,7 @@
 
 use std::fs::File;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use invar_component::{Component, LocalComponentEntry, Requirement, Source};
 use semver::Version;
@@ -33,7 +33,14 @@ pub struct Pack {
 impl Pack {
     pub const INDEX_FILE_NAME: &'static str = "modrinth.index.json";
 
-    pub fn export<I>(&self, components: I, modpack_file_path: &PathBuf) -> Result<(), ExportError>
+    /// Export the pack, resolving relative local source paths and the archive
+    /// destination against the supplied repository root.
+    pub fn export<I>(
+        &self,
+        components: I,
+        root_directory: &Path,
+        modpack_file_path: &Path,
+    ) -> Result<(), ExportError>
     where
         I: IntoIterator<Item = Component> + Clone,
     {
@@ -58,7 +65,7 @@ impl Pack {
         let index = index::Index::from_pack_and_files(self, files.as_slice());
         let json = serde_json::to_string(&index)?;
 
-        let file = File::create(modpack_file_path)?;
+        let file = File::create(root_directory.join(modpack_file_path))?;
         let options = SimpleFileOptions::default();
         let mut mrpack = ZipWriter::new(file);
 
@@ -67,7 +74,8 @@ impl Pack {
 
         for component in components {
             if let Source::Local(local_component) = &component.source {
-                let local_file_contents = std::fs::read(local_component.path())?;
+                let local_file_contents =
+                    std::fs::read(root_directory.join(local_component.path()))?;
                 let runtime_path = PathBuf::from(component.runtime_path());
                 let runtime_path = runtime_path.to_string_lossy();
                 let override_dir =
