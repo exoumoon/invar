@@ -24,6 +24,26 @@ impl LocalRepository {
 
     pub const EXPORT_DIRECTORY: &str = "export";
 
+    /// Initialize a pack and its Git repository in an existing directory,
+    /// replacing any existing pack metadata with `pack`.
+    ///
+    /// When tracking components automatically, create an initial commit only
+    /// if the repository has no current commit. Preserve existing history.
+    pub fn init(root_directory: impl AsRef<Path>, pack: Pack) -> Result<Self, Error> {
+        let root_directory = root_directory.as_ref().canonicalize()?;
+        let git_repository = git2::Repository::init(&root_directory)?;
+        std::env::set_current_dir(&root_directory)?;
+
+        let local_repository = Self {
+            root_directory,
+            pack,
+            git_repository,
+        };
+        local_repository.pack.write()?;
+        local_repository.setup()?;
+        Ok(local_repository)
+    }
+
     /// "Open" a local repository in `root_directory`.
     ///
     /// # Errors
@@ -181,11 +201,11 @@ impl LocalRepository {
         result
     }
 
-    pub fn setup(&self) -> Result<(), self::Error> {
-        let git_repo = git2::Repository::init(".")?;
-
-        fs::create_dir_all(Self::EXPORT_DIRECTORY)?;
-        fs::write(format!("{}/.gitignore", Self::EXPORT_DIRECTORY), "*\n")?;
+    /// Ensure the repository's directories exist without modifying Git history.
+    pub fn setup_directories(&self) -> Result<(), Error> {
+        let export_directory = self.root_directory.join(Self::EXPORT_DIRECTORY);
+        fs::create_dir_all(&export_directory)?;
+        fs::write(export_directory.join(".gitignore"), "*\n")?;
 
         for directory in RuntimeDirectory::iter() {
             let mut target = self.root_directory.clone();
@@ -199,9 +219,21 @@ impl LocalRepository {
             }
         }
 
+        Ok(())
+    }
+
+    pub fn setup(&self) -> Result<(), self::Error> {
+        self.setup_directories()?;
+        let git_repo = &self.git_repository;
+
         match self.pack.settings.vcs_mode {
             VcsMode::Manual => { /* do nothing */ }
             VcsMode::TrackComponents => {
+                match git_repo.head() {
+                    Ok(_) => return Ok(()),
+                    Err(error) if error.code() == git2::ErrorCode::UnbornBranch => {}
+                    Err(error) => return Err(error.into()),
+                }
                 let mut index = git_repo.index()?;
                 index.add_all(std::iter::once("*"), git2::IndexAddOption::DEFAULT, None)?;
                 index.write()?; // NOTE: This is essentially `git add *`.
@@ -239,6 +271,46 @@ impl LocalRepository {
 
         Ok(PathBuf::from(modpack_file_name))
     }
+
+    /// The stable path used by server deployments to reference the latest
+    /// export.
+    #[must_use]
+    pub fn latest_modpack_path(&self) -> PathBuf {
+        PathBuf::from(Self::EXPORT_DIRECTORY).join(format!("{}-latest.mrpack", self.pack.name))
+    }
+
+    /// Export the current pack and update its stable deployment path.
+    pub fn export_pack(&self) -> Result<PathBuf, ExportError> {
+        let components = self.components()?;
+        let modpack_file_path = self.modpack_file_path().map_err(Error::from)?;
+        self.pack.export(components, &modpack_file_path)?;
+
+        let latest_path = self.latest_modpack_path();
+        #[cfg(unix)]
+        {
+            let target = modpack_file_path.canonicalize()?;
+            if let Err(error) = fs::remove_file(&latest_path)
+                && error.kind() != io::ErrorKind::NotFound
+            {
+                return Err(error.into());
+            }
+            std::os::unix::fs::symlink(target, latest_path)?;
+        }
+        #[cfg(not(unix))]
+        fs::copy(&modpack_file_path, latest_path)?;
+
+        Ok(modpack_file_path)
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ExportError {
+    #[error("Failed to read the local repository for export")]
+    Repository(#[from] Error),
+    #[error("Failed to export the pack")]
+    Pack(#[from] invar_pack::ExportError),
+    #[error("Failed to update the latest modpack path")]
+    Io(#[from] io::Error),
 }
 
 #[derive(Debug, thiserror::Error)]

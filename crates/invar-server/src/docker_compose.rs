@@ -90,7 +90,7 @@ pub enum SetupError {
     #[error("Failed to interact with the local repository")]
     Repository(#[from] invar_repository::Error),
     #[error("Failed to export the pack before setup")]
-    ExportFailed(#[from] invar_pack::ExportError),
+    ExportFailed(#[from] invar_repository::ExportError),
     Git(#[from] git2::Error),
 }
 
@@ -108,9 +108,7 @@ impl Server for DockerCompose {
 
         // HACK: There must be a valid `.mrpack` file for the docker volume to
         // point to.
-        local_repo
-            .pack
-            .export(local_repo.components()?, &local_repo.modpack_file_path()?)?;
+        local_repo.export_pack()?;
 
         let volumes = vec![
             Volumes::Advanced(AdvancedVolumes {
@@ -123,13 +121,12 @@ impl Server for DockerCompose {
                 tmpfs: None,
             }),
             Volumes::Advanced(AdvancedVolumes {
-                source: Some({
-                    format!(
-                        "{}/{}-latest.mrpack",
-                        LocalRepository::EXPORT_DIRECTORY,
-                        local_repo.pack.name
-                    )
-                }),
+                source: Some(
+                    local_repo
+                        .latest_modpack_path()
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
                 target: Self::MODPACK_PATH.into(),
                 _type: "bind".into(),
                 read_only: true,

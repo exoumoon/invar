@@ -52,9 +52,8 @@ impl Instance {
         match loader {
             Loader::Forge => allowed_foreign_loaders.extend([Loader::Neoforge]),
             Loader::Neoforge => allowed_foreign_loaders.extend([Loader::Forge]),
-            Loader::Fabric => allowed_foreign_loaders.extend([Loader::Quilt]),
             Loader::Quilt => allowed_foreign_loaders.extend([Loader::Fabric]),
-            Loader::Other | Loader::Minecraft => { /* nothing */ }
+            Loader::Fabric | Loader::Other | Loader::Minecraft => { /* nothing */ }
         }
 
         Self {
@@ -151,5 +150,30 @@ impl Loader {
             Self::Quilt => "quilt-loader".into(),
             _ => self.to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use rstest::rstest;
+
+    use super::{Instance, Loader};
+
+    #[rstest]
+    #[case(Loader::Minecraft, &[])]
+    #[case(Loader::Forge, &[Loader::Minecraft, Loader::Neoforge])]
+    #[case(Loader::Neoforge, &[Loader::Minecraft, Loader::Forge])]
+    #[case(Loader::Fabric, &[Loader::Minecraft])]
+    #[case(Loader::Quilt, &[Loader::Minecraft, Loader::Fabric])]
+    #[case(Loader::Other, &[Loader::Minecraft])]
+    fn default_foreign_loaders(#[case] loader: Loader, #[case] foreign: &[Loader]) {
+        let instance = Instance::new("1.20.1".into(), loader, "1.0.0".into());
+        assert_eq!(
+            instance.allowed_foreign_loaders,
+            HashSet::from_iter(foreign.iter().copied())
+        );
+        assert!(instance.allowed_loaders().contains(&loader));
     }
 }

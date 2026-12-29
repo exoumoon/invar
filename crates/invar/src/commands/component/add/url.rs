@@ -10,7 +10,7 @@ use spinach::Spinner;
 use strum::IntoEnumIterator;
 use url::Url;
 
-pub fn add_component(
+pub(super) fn add_component(
     local_repository: &mut LocalRepository,
     url: &str,
     forced_category: Option<Category>,

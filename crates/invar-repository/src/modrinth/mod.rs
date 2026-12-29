@@ -1,3 +1,5 @@
+use invar_pack::instance::Instance;
+
 pub mod models;
 
 /// A struct that represents the remote [modrinth](https://modrinth.com) repository.
@@ -44,6 +46,22 @@ impl ModrinthRepository {
         let url = format!("https://api.modrinth.com/v3/project/{project_id}/version");
         let version = self.client.get(url).send()?.json()?;
         Ok(version)
+    }
+
+    /// Fetch versions compatible with the instance, newest first.
+    pub fn compatible_versions<S>(
+        &self,
+        project_id: S,
+        instance: &Instance,
+    ) -> Result<Vec<models::Version>, reqwest::Error>
+    where
+        S: AsRef<str>,
+    {
+        let mut versions = self.fetch_versions(project_id)?;
+        versions.retain(|version| version.is_compatible(instance));
+        versions.sort_unstable_by_key(|version| version.date_published);
+        versions.reverse();
+        Ok(versions)
     }
 }
 

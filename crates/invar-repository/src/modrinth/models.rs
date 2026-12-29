@@ -1,9 +1,12 @@
 use std::collections::HashSet;
 use std::fmt;
+use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use color_eyre::owo_colors::OwoColorize;
-use invar_component::{Category, Hashes, Requirement};
+use invar_component::{
+    Category, Component, Hashes, Id, RemoteComponent, Requirement, Source, TagInformation,
+};
 use invar_pack::instance::version::MinecraftVersion;
 use invar_pack::instance::{Instance, Loader};
 use serde::Deserialize;
@@ -70,6 +73,59 @@ impl Version {
             .iter()
             .filter(|dependency| dependency.dependency_type == Requirement::Optional)
     }
+
+    /// Convert a selected Modrinth version into a remote component.
+    pub fn into_component(
+        self,
+        id: Id,
+        forced_category: Option<Category>,
+    ) -> Result<Component, ComponentConversionError> {
+        let first_file = self
+            .files
+            .into_iter()
+            .next()
+            .ok_or(ComponentConversionError::NoFiles)?;
+        let remote_component = RemoteComponent {
+            download_url: first_file.url,
+            file_name: PathBuf::from(first_file.name),
+            file_size: first_file.size,
+            version_id: Some(self.id),
+            hashes: first_file.hashes,
+        };
+
+        let category = match forced_category {
+            Some(category) => category,
+            None => self
+                .project_types
+                .into_iter()
+                .next()
+                .ok_or(ComponentConversionError::NoProjectTypes)?,
+        };
+
+        Ok(Component {
+            id,
+            category,
+            tags: TagInformation::untagged(),
+            environment: self
+                .environment
+                .unwrap_or(match category {
+                    Category::Resourcepack | Category::Shader => Environment::ClientOnly,
+                    Category::Mod | Category::Datapack | Category::Config => {
+                        Environment::ClientAndServer
+                    }
+                })
+                .into(),
+            source: Source::Remote(remote_component),
+        })
+    }
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum ComponentConversionError {
+    #[error("The selected Modrinth version has no files")]
+    NoFiles,
+    #[error("Component has no project types")]
+    NoProjectTypes,
 }
 
 #[derive(Deserialize, Debug)]
@@ -159,5 +215,99 @@ impl fmt::Display for Version {
             date = self.date_published.format("%b %e, %Y").cyan().bold()
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::path::Path;
+
+    use invar_component::{Category, Env, Hashes, Requirement, Source};
+    use invar_pack::instance::Loader;
+    use rstest::rstest;
+    use url::Url;
+
+    use super::{ComponentConversionError, Environment, File, Version};
+
+    fn version(category: Category) -> Version {
+        Version {
+            id: "version-id".into(),
+            name: "Component 1.0.0".into(),
+            project_types: HashSet::from([category]),
+            game_versions: HashSet::from(["1.20.1".into()]),
+            loaders: HashSet::from([Loader::Forge]),
+            date_published: "2025-01-01T00:00:00Z".parse().unwrap(),
+            environment: None,
+            files: vec![File {
+                hashes: Hashes::new([1; 20], [2; 64]),
+                url: Url::parse("https://example.com/component.jar").unwrap(),
+                name: "component.jar".into(),
+                size: 42,
+            }],
+            dependencies: vec![],
+        }
+    }
+
+    #[rstest]
+    #[case(Category::Mod, Requirement::Required)]
+    #[case(Category::Datapack, Requirement::Required)]
+    #[case(Category::Config, Requirement::Required)]
+    #[case(Category::Resourcepack, Requirement::Unsupported)]
+    #[case(Category::Shader, Requirement::Unsupported)]
+    fn component_conversion(#[case] category: Category, #[case] server: Requirement) {
+        let component = version(category)
+            .into_component("component".into(), None)
+            .unwrap();
+        assert_eq!(component.id.as_str(), "component");
+        assert_eq!(component.category, category);
+        assert_eq!(
+            component.environment,
+            Env {
+                client: Requirement::Required,
+                server
+            }
+        );
+        let Source::Remote(remote) = component.source else {
+            panic!("Expected remote component")
+        };
+        assert_eq!(remote.version_id.as_deref(), Some("version-id"));
+        assert_eq!(remote.file_name, Path::new("component.jar"));
+        assert_eq!(
+            remote.download_url.as_str(),
+            "https://example.com/component.jar"
+        );
+        assert_eq!(remote.file_size, 42);
+        assert_eq!(remote.hashes, Hashes::new([1; 20], [2; 64]));
+    }
+
+    #[test]
+    fn category_override_and_explicit_environment() {
+        let mut version = version(Category::Mod);
+        version.project_types.clear();
+        version.environment = Some(Environment::ServerOnly);
+        let component = version
+            .into_component("component".into(), Some(Category::Config))
+            .unwrap();
+        assert_eq!(component.category, Category::Config);
+        assert_eq!(component.environment.client, Requirement::Unsupported);
+        assert_eq!(component.environment.server, Requirement::Required);
+    }
+
+    #[test]
+    fn missing_version_data() {
+        let mut without_files = version(Category::Mod);
+        without_files.files.clear();
+        assert!(matches!(
+            without_files.into_component("component".into(), None),
+            Err(ComponentConversionError::NoFiles)
+        ));
+
+        let mut without_types = version(Category::Mod);
+        without_types.project_types.clear();
+        assert!(matches!(
+            without_types.into_component("component".into(), None),
+            Err(ComponentConversionError::NoProjectTypes)
+        ));
     }
 }
